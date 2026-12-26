@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuView: View {
     @ObservedObject var store: DisplayStore
+    let keepAwake: KeepAwake
     @State private var slider: Double = 0
     @State private var dragging = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -33,6 +34,7 @@ struct MenuView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
             }
+            KeepAwakeCard(keepAwake: keepAwake)
             footer
         }
         .padding(12)
@@ -128,12 +130,7 @@ struct MenuView: View {
             .padding(.top, 14)
         }
         .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.primary.opacity(0.05))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.06))))
+        .cardBackground()
     }
 
     private var presets: some View {

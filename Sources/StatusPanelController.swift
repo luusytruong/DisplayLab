@@ -33,6 +33,7 @@ final class StatusPanelController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let panel = StatusPanel()
     private let store = DisplayStore()
+    private let keepAwake = KeepAwake(power: MacPower())
     private var contentSize = CGSize(width: 300, height: 400)
     private var lastClosed = Date.distantPast
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -53,8 +54,9 @@ final class StatusPanelController: NSObject {
         // Remembers where the user ⌘-drags the icon (e.g. out from under the notch) across launches.
         statusItem.autosaveName = "DisplayLab"
         if let button = statusItem.button {
-            button.image = Self.menuBarIcon()
+            button.image = Self.menuBarIcon(awake: false)
         }
+        keepAwake.onActiveChange = { [weak self] in self?.statusItem.button?.image = Self.menuBarIcon(awake: $0) }
 
         // Handle clicks on the icon ourselves, on mouse-down, and swallow them: if NSStatusBarButton
         // ran its own click tracking it would clear the highlight on mouse-up, so the icon would
@@ -82,7 +84,7 @@ final class StatusPanelController: NSObject {
         effect.state = .active
         effect.maskImage = Self.roundedMask(radius: Self.cornerRadius)
 
-        let root = PanelRoot(store: store) { [weak self] size in self?.resize(to: size) }
+        let root = PanelRoot(store: store, keepAwake: keepAwake) { [weak self] size in self?.resize(to: size) }
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
         hosting.frame = effect.bounds
@@ -102,6 +104,7 @@ final class StatusPanelController: NSObject {
         observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) {
             $0.switching ? $0.show() : $0.reposition()
         }
+        observe(NotificationCenter.default, NSApplication.willTerminateNotification) { $0.keepAwake.end() }
         observe(NotificationCenter.default, NSWindow.didMoveNotification, statusItem.button?.window) { $0.reposition() }
 
         // Opens the panel even when the icon is pushed off the menu bar (notch / too many icons).
@@ -199,22 +202,25 @@ final class StatusPanelController: NSObject {
     }
 
     /// Template (monochrome) version of the app icon: a monitor with the slider inside.
-    private static func menuBarIcon() -> NSImage {
-        // Drawn on an 18×15 grid, scaled ×1.2 to 18pt tall (the height of typical menu bar icons, e.g. Docker).
-        let scale: CGFloat = 1.2
+    /// While keeping the Mac awake the screen is filled and the slider is cut out of it.
+    private static func menuBarIcon(awake: Bool) -> NSImage {
+        // Drawn on an 18×15 grid, scaled to 16pt tall.
+        let scale: CGFloat = 16 / 15
         let image = NSImage(size: NSSize(width: 18 * scale, height: 15 * scale), flipped: false) { _ in
             let transform = NSAffineTransform()
             transform.scale(by: scale)
             transform.concat()
             NSColor.black.set()
-            // Bezel outline (~1.6pt stroke after scaling)
+            // Bezel outline (~1.4pt stroke after scaling)
             let bezel = NSBezierPath(roundedRect: NSRect(x: 0.75, y: 4.25, width: 16.5, height: 10), xRadius: 2.5, yRadius: 2.5)
             bezel.lineWidth = 1.35
             bezel.stroke()
+            if awake { bezel.fill() }
             // Stand
             NSBezierPath(rect: NSRect(x: 8, y: 1.5, width: 2, height: 2.75)).fill()
             NSBezierPath(roundedRect: NSRect(x: 5, y: 0.5, width: 8, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
             // Slider: filled part, faint rest of the track, knob
+            NSGraphicsContext.current?.compositingOperation = awake ? .destinationOut : .sourceOver
             NSBezierPath(roundedRect: NSRect(x: 3.5, y: 8.5, width: 6.5, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
             NSColor.black.withAlphaComponent(0.35).set()
             NSBezierPath(roundedRect: NSRect(x: 10, y: 8.5, width: 4.5, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
@@ -243,10 +249,11 @@ final class StatusPanelController: NSObject {
 /// Lays MenuView out at its natural size and reports that size so the panel can fit it.
 private struct PanelRoot: View {
     @ObservedObject var store: DisplayStore
+    let keepAwake: KeepAwake
     let onSize: (CGSize) -> Void
 
     var body: some View {
-        MenuView(store: store)
+        MenuView(store: store, keepAwake: keepAwake)
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

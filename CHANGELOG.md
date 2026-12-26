@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 - 2026-12-26
+
+- Keep awake: stops the Mac from sleeping for 30 minutes, 1, 2 or 5 hours, or until turned off,
+  optionally keeping the display on. Stops by itself below 20% battery.
+- Keep running with the lid closed (asks for an admin password once). Lid sleep is restored when the
+  session ends, when the app quits, and even if it crashes or is killed.
+- Smaller menu bar icon (16 pt instead of 18); it is filled in while the Mac is kept awake.
+- `scripts/test.sh` tests the keep-awake logic and its macOS calls; it also runs on every CI build.
+
 ## 1.1.0 — 2026-11-16
 
 - English UI (development language) with Vietnamese translation; follows the macOS language.

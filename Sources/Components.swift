@@ -2,17 +2,24 @@ import SwiftUI
 
 /// Full-width menu row (like native menus / Control Center): rounded highlight on hover, deeper on press.
 struct RowButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { HoverBody(configuration: configuration) }
+    var horizontalPadding: CGFloat = 10
+    var minHeight: CGFloat = 32
+
+    func makeBody(configuration: Configuration) -> some View {
+        HoverBody(configuration: configuration, horizontalPadding: horizontalPadding, minHeight: minHeight)
+    }
 
     private struct HoverBody: View {
         let configuration: Configuration
+        let horizontalPadding: CGFloat
+        let minHeight: CGFloat
         @State private var hovering = false
 
         var body: some View {
             configuration.label
                 .font(.system(size: 13))
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                .padding(.horizontal, horizontalPadding)
+                .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(Color.primary.opacity(configuration.isPressed ? 0.13 : hovering ? 0.07 : 0)))
@@ -106,5 +113,17 @@ struct CapsuleSlider: View {
             .animation(.spring(duration: 0.2), value: dragging)
         }
         .frame(height: height)
+    }
+}
+
+extension View {
+    /// Soft rounded card shared by the panel's main sections.
+    func cardBackground() -> some View {
+        background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.primary.opacity(0.05))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.06))))
     }
 }
